@@ -1,0 +1,63 @@
+spring:
+  application:
+    name: tecnomarket-kafka-admin
+  kafka:
+    # Los 3 brokers del clúster (listener EXTERNAL). Basta con que uno responda para
+    # descubrir a los demás; se listan los 3 por si el primero está caído.
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092,localhost:9093,localhost:9094}
+    admin:
+      client-id: tecnomarket-kafka-admin
+      # Al arrancar, Spring (KafkaAdmin) crea los tópicos base declarados en KafkaTopicConfig
+      # si no existen, y aumenta sus particiones si el YAML pide más.
+      auto-create: true
+      # Además compara la configuración (retención, cleanup, min ISR) con la de este YAML y la
+      # actualiza si cambió. Sin esto, NewTopic no modifica tópicos que ya existen.
+      modify-topic-configs: true
+
+server:
+  port: 8084
+
+# --- Seguridad: Amazon Cognito (identificadores públicos, no son secretos) ---
+app:
+  security:
+    issuer-uri: ${COGNITO_ISSUER_URI:https://cognito-idp.us-east-1.amazonaws.com/us-east-1_pSWQKRHyI}
+    client-id: ${COGNITO_CLIENT_ID:506umnko0aikhdkunuvpmd9n45}
+
+# --- Tópicos de TecnoMarket (único lugar donde se escriben sus nombres y parámetros) ---
+# Ninguna clase Java escribe estos valores a mano: los lee TecnomarketKafkaProperties.
+# Los nombres son los MISMOS que usan pedidos, productos y mensajería.
+tecnomarket:
+  kafka:
+    topics:
+      # Ciclo de vida de los pedidos (creado, confirmado, rechazado, eliminado).
+      # Productor: pedidos. Key: pedidoId (los eventos de un pedido quedan en orden).
+      # 7 días: historial que analítica puede releer o reprocesar.
+      pedidos:
+        nombre: tecnomarket.pedidos.eventos
+        particiones: 3
+        replicas: 3
+        retention-ms: 604800000       # 7 días
+        cleanup-policy: delete
+        min-insync-replicas: 2
+      # Resultado del descuento de stock (descontado o rechazado con su motivo).
+      # Productor: productos. Key: producto (los cambios de stock de un producto quedan en orden).
+      # 24 horas: es operacional, los consumidores lo procesan en segundos.
+      inventario:
+        nombre: tecnomarket.inventario.eventos
+        particiones: 3
+        replicas: 3
+        retention-ms: 86400000        # 24 horas
+        cleanup-policy: delete
+        min-insync-replicas: 2
+    # Dead Letter Topic de cada tópico: "<tópico>.DLT", con las MISMAS particiones que el original
+    # (el error handler publica en la misma partición del mensaje fallido).
+    dlt:
+      sufijo: .DLT
+      retention-ms: 1209600000        # 14 días para investigar los mensajes con error
+
+# --- Actuator: solo health ---
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

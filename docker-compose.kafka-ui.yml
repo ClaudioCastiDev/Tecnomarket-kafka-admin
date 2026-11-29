@@ -1,0 +1,43 @@
+# Kafka UI para administrar y monitorear el clúster de TecnoMarket (brokers, tópicos,
+# particiones, mensajes y consumer groups con su lag).
+#
+# Requisito: el clúster ya levantado (docker-compose.yml), porque esta UI se une a su red.
+#
+# Uso:
+#   docker compose -f docker-compose.kafka-ui.yml up -d
+#
+# Acceso: la UI se publica solo en 127.0.0.1 (como en el compose del docente), porque Kafka UI
+# no trae login y permite borrar tópicos o publicar mensajes. Desde tu computador se abre con un
+# túnel SSH hacia la EC2:
+#   ssh -i labsuser.pem -L 8090:localhost:8090 ec2-user@<IP-elástica>
+#   y luego http://localhost:8090
+#
+# Respaldo (si el túnel no funciona el día de la presentación): en el archivo .env poner
+#   KAFKA_UI_AUTH_TYPE=LOGIN_FORM, KAFKA_UI_USER, KAFKA_UI_PASSWORD y KAFKA_UI_BIND=0.0.0.0
+# y abrir el puerto 8090 en el Security Group SOLO para la IP del aula (/32). Ver .env.example.
+
+name: tecnomarket-kafka-ui
+
+services:
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    container_name: kafka-ui
+    restart: unless-stopped
+    ports:
+      - "${KAFKA_UI_BIND:-127.0.0.1}:${KAFKA_UI_PORT:-8090}:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: tecnomarket
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:29092,kafka2:29092,kafka3:29092
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper1:2181,zookeeper2:2181,zookeeper3:2181
+      # Login desactivado por defecto (acceso por túnel SSH). LOGIN_FORM lo activa.
+      AUTH_TYPE: ${KAFKA_UI_AUTH_TYPE:-DISABLED}
+      SPRING_SECURITY_USER_NAME: ${KAFKA_UI_USER:-admin}
+      SPRING_SECURITY_USER_PASSWORD: ${KAFKA_UI_PASSWORD:-}
+      JAVA_OPTS: -Xms128m -Xmx256m
+    networks:
+      - kafka-net
+
+networks:
+  kafka-net:
+    external: true
+    name: tecnomarket-kafka-net
