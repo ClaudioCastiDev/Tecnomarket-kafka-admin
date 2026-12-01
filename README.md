@@ -90,7 +90,7 @@ La conexión a los brokers se puede cambiar con la variable `KAFKA_BOOTSTRAP_SER
 ./mvnw test
 ```
 
-Pruebas con JUnit 5, Mockito y Spring Security Test. No necesitan un Kafka real: el `AdminClient` se simula. Cubren:
+55 pruebas con JUnit 5, Mockito y Spring Security Test. No necesitan un Kafka real: el `AdminClient` se simula. Cubren:
 
 - la seguridad (401 y 403) y la matriz de respuestas de la API (400, 404, 409, 503 y 504),
 - las validaciones de coherencia (réplicas contra brokers, min ISR contra réplicas, particiones que solo aumentan, DLT que acompaña al tópico),
@@ -99,14 +99,21 @@ Pruebas con JUnit 5, Mockito y Spring Security Test. No necesitan un Kafka real:
 - la traducción de cada error de Kafka a su código HTTP,
 - los parámetros de los tópicos base.
 
+Resultado conjunto de los cinco repositorios: 195 pruebas automatizadas, 0 fallos.
+
 ## Despliegue
 
-- El clúster Kafka y Kafka UI se levantan con **Docker Compose** en la misma instancia **Amazon EC2** del proyecto. Los puertos de los brokers y de Kafka UI quedan solo en `127.0.0.1`.
-- El microservicio corre como servicio de `systemd`, igual que los demás.
-- Las rutas `/api/kafka/**` se publican en **AWS API Gateway** con el autorizador JWT de Cognito.
-- Kafka UI se abre con un túnel SSH: `ssh -i labsuser.pem -L 8090:localhost:8090 ec2-user@<IP-elástica>`.
+- El clúster Kafka (3 ZooKeeper y 3 brokers) y Kafka UI se levantan con **Docker Compose** en la misma instancia **Amazon EC2** (t3.large) del proyecto, junto al clúster de RabbitMQ. Los puertos de los brokers y de Kafka UI quedan solo en `127.0.0.1`. Los contenedores tienen `restart: unless-stopped` y vuelven solos tras un reinicio de la instancia.
+- El microservicio corre como servicio de `systemd` (`pedidos360-kafka-admin`, puerto 8084), igual que pedidos, productos y mensajería. Al arrancar crea los 4 tópicos (los brokers tienen `auto.create.topics.enable=false`).
+- En **AWS API Gateway**, la ruta `ANY /api/kafka/{proxy+}` lleva todas las operaciones de la API a este servicio, con el autorizador JWT de Cognito.
+- Kafka UI se abre desde el computador con un túnel SSH (se usa el puerto local 8091 para no chocar con un Kafka UI local):
 
-> El clúster completo (3 ZooKeeper, 3 brokers y Kafka UI) requiere cerca de 3,5 GB de RAM adicionales.
+```bash
+ssh -i labsuser.pem -N -L 8091:localhost:8090 ec2-user@<IP-elástica>
+# luego http://localhost:8091
+```
+
+> Los heaps están limitados (256 MB por ZooKeeper, 512 MB por broker y 256 MB para Kafka UI), por eso la instancia es t3.large (8 GB): el clúster de Kafka comparte la máquina con RabbitMQ y los cuatro microservicios.
 
 ## Limitaciones conocidas y mejoras propuestas
 
@@ -116,6 +123,7 @@ Pruebas con JUnit 5, Mockito y Spring Security Test. No necesitan un Kafka real:
 | ZooKeeper está obsoleto desde Kafka 4.0 (se mantiene por ser la arquitectura del curso). | Migrar a modo KRaft. |
 | La comunicación con los brokers es PLAINTEXT dentro de la instancia. | TLS y autenticación SASL entre clientes y brokers. |
 | Kafka UI no tiene login (se protege con túnel SSH). | Autenticación OAuth en Kafka UI con el mismo User Pool de Cognito. |
+| El puerto 8084 está abierto en el Security Group para que API Gateway llegue a la EC2 (el servicio igual valida el JWT). | VPC Link de API Gateway hacia un balanceador privado, sin puertos públicos. |
 
 ## Autores
 
