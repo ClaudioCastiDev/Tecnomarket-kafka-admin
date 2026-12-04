@@ -127,4 +127,4 @@ ssh -i labsuser.pem -N -L 8091:localhost:8090 ec2-user@<IP-elástica>
 
 ## Autor
 
-Claudio Castillo · [GitHub](https://github.com/ClaudioCastiDev) · [LinkedIn](https://www.linkedin.com/in/claudiocastillo-)
+Claudio Castillo · [GitHub](https://github.com/ClaudioCastiDev) · [LinkedIn](https://www.linkedin.com/in/claudiocastilloh)
