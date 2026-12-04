@@ -125,6 +125,6 @@ ssh -i labsuser.pem -N -L 8091:localhost:8090 ec2-user@<IP-elástica>
 | Kafka UI no tiene login (se protege con túnel SSH). | Autenticación OAuth en Kafka UI con el mismo User Pool de Cognito. |
 | El puerto 8084 está abierto en el Security Group para que API Gateway llegue a la EC2 (el servicio igual valida el JWT). | VPC Link de API Gateway hacia un balanceador privado, sin puertos públicos. |
 
-## Autores
+## Autor
 
 Claudio Castillo · [GitHub](https://github.com/ClaudioCastiDev) · [LinkedIn](https://www.linkedin.com/in/claudiocastillo-)
